@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Token Launch Radar</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="dot"></span> TOKEN LAUNCH RADAR</div>
+  <div class="asof" id="asof"></div>
+</header>
+<section class="hero">
+  <h1>Pre-token protocols, ranked by what a launch could be worth.</h1>
+  <p class="sub">Every protocol on the watchlist, valued from snapshot TVL with a
+  category multiple, a launch-likelihood discount, and growth, chain and age
+  adjustments. Click any row for the full breakdown and a concrete farm plan.</p>
+  <div class="stats" id="stats"></div>
+</section>
+<section class="controls">
+  <input id="q" type="search" placeholder="Search name or slug...">
+  <select id="cat"><option value="">All categories</option></select>
+  <select id="chain"><option value="">All chains</option></select>
+  <select id="mintvl">
+    <option value="0">Any TVL</option><option value="50000000">TVL over $50M</option>
+    <option value="250000000">TVL over $250M</option><option value="1000000000">TVL over $1B</option>
+  </select>
+  <label class="check"><input type="checkbox" id="watchonly"> Watchlist only</label>
+  <select id="sort">
+    <option value="rank">Sort: radar rank</option>
+    <option value="implied">Sort: implied value</option>
+    <option value="tvl">Sort: TVL</option>
+    <option value="change">Sort: 7d change</option>
+    <option value="name">Sort: name</option>
+  </select>
+</section>
+<main>
+  <div class="count" id="count"></div>
+  <table id="board">
+    <thead><tr>
+      <th data-k="rank">#</th><th data-k="name">Protocol</th><th>Category</th>
+      <th data-k="tvl" class="num">TVL</th><th data-k="change" class="num">7d</th>
+      <th>Chains</th><th data-k="implied" class="num">Implied value</th><th></th>
+    </tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <section class="model" id="model"></section>
+</main>
+<div class="overlay" id="overlay" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+<footer>Valuation is a model, not financial advice. Implied value = TVL x category
+multiple x launch likelihood x growth x chain x age factors, all derived from the
+snapshot. Farm plans assume points/airdrop criteria reward genuine usage.</footer>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

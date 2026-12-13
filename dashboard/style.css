@@ -1,0 +1,57 @@
+:root{--bg:#0a0f1e;--panel:#121a30;--panel2:#0e1526;--line:#22304f;--ink:#e8edf7;
+--mut:#8fa0bd;--acc:#3ddc97;--acc2:#ffb454;--bad:#ff6b7a;--chip:#1a2745}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);
+font:15px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.top{display:flex;justify-content:space-between;align-items:center;padding:14px 28px;
+border-bottom:1px solid var(--line);background:var(--panel2);position:sticky;top:0;z-index:5}
+.brand{font-weight:800;letter-spacing:.14em;font-size:13px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--acc);
+margin-right:8px;box-shadow:0 0 0 4px rgba(61,220,151,.18)}
+.asof{color:var(--mut);font-size:13px}
+.hero{padding:34px 28px 8px;max-width:1180px;margin:0 auto}
+.hero h1{font-size:34px;line-height:1.15;margin:0 0 10px;max-width:760px}
+.sub{color:var(--mut);max-width:760px;margin:0 0 22px}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+padding:14px 18px;min-width:160px}
+.stat b{display:block;font-size:24px;color:var(--acc)}
+.stat span{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.08em}
+.controls{display:flex;gap:10px;flex-wrap:wrap;padding:16px 28px;max-width:1180px;margin:0 auto}
+.controls input[type=search],.controls select{background:var(--panel);color:var(--ink);
+border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:14px}
+.controls input[type=search]{min-width:230px;flex:1}
+.check{color:var(--mut);display:flex;align-items:center;gap:6px;font-size:14px}
+main{max-width:1180px;margin:0 auto;padding:0 28px 30px}
+.count{color:var(--mut);font-size:13px;margin:4px 0 10px}
+table{width:100%;border-collapse:collapse;background:var(--panel);
+border:1px solid var(--line);border-radius:14px;overflow:hidden}
+th{text-align:left;font-size:12px;text-transform:uppercase;letter-spacing:.08em;
+color:var(--mut);padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer}
+td{padding:11px 14px;border-bottom:1px solid #1a2745;vertical-align:middle}
+tbody tr{cursor:pointer}tbody tr:hover{background:#16223e}
+.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rank{color:var(--acc);font-weight:800}
+.pname{font-weight:700}.pslug{color:var(--mut);font-size:12px}
+.chip{display:inline-block;background:var(--chip);border:1px solid var(--line);
+border-radius:999px;padding:2px 9px;font-size:12px;color:var(--mut);white-space:nowrap}
+.watch{color:#0a0f1e;background:var(--acc2);border-color:var(--acc2);font-weight:700}
+.pos{color:var(--acc)}.neg{color:var(--bad)}
+.bar{height:6px;background:#1a2745;border-radius:3px;margin-top:5px;min-width:110px}
+.bar i{display:block;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--acc),#2bb3ff)}
+.model{margin-top:34px;background:var(--panel);border:1px solid var(--line);
+border-radius:14px;padding:22px}
+.model h2{margin:0 0 8px;font-size:20px}.model p{color:var(--mut)}
+.model table{border:0}.model td,.model th{padding:7px 10px}
+.overlay{position:fixed;inset:0;background:rgba(4,8,18,.72);z-index:10;
+display:flex;align-items:flex-start;justify-content:center;padding:36px 16px;overflow:auto}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;
+max-width:760px;width:100%;padding:26px 28px}
+.sheet h2{margin:0 0 4px;font-size:26px}.sheet .meta{color:var(--mut);margin-bottom:16px}
+.kv{display:grid;grid-template-columns:1fr auto;gap:7px 18px;margin:14px 0;
+background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px}
+.kv b{text-align:right;font-variant-numeric:tabular-nums}
+.sheet ol{padding-left:20px}.sheet li{margin:0 0 10px;color:#cdd8ec}
+.close{float:right;background:var(--chip);color:var(--ink);border:1px solid var(--line);
+border-radius:9px;padding:7px 13px;cursor:pointer}
+footer{color:var(--mut);font-size:13px;max-width:1180px;margin:0 auto;padding:0 28px 36px}
+@media(max-width:760px){.hero h1{font-size:25px}th:nth-child(6),td:nth-child(6){display:none}}
