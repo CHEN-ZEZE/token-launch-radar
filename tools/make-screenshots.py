@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "screenshots"
 OUT.mkdir(exist_ok=True)
 board = json.loads((ROOT / "output/board.json").read_text())["rows"]
-data = json.loads((ROOT / "output/dashboard/data.js").read_text()
+data = json.loads((ROOT / "output/data.js").read_text()
                   .removeprefix("window.RADAR_DATA = ").rstrip().rstrip(";"))
 rows = data["rows"]
 
