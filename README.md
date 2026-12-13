@@ -1,41 +1,47 @@
 # Token Launch Radar
 
+[![make.fun bounty](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01)
+[![rank](https://make.fun/badge/token-radar-01/CHEN-ZEZE/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01)
+[![reward](https://make.fun/badge/token-radar-01/CHEN-ZEZE/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01)
+
 A make.fun "Build the best token launch radar" entry: pre-token protocols
 ranked by an airdrop-weighted implied valuation, each with a concrete farm
-plan, plus a sortable, filterable, fully offline dashboard.
+plan, plus a sortable, filterable, fully offline dashboard. Entered on
+[make.fun](https://make.fun/bounty/token-radar-01).
 
 ## Run
 
 ```sh
-node main.ts
+mkdir -p out
+MAKEFUN_OUTPUT_DIR=out node main.ts --input <snapshot.json>
 ```
 
-Node 22+, standard library only, no network. It reads `/input/snapshot.json`
-(falling back to `./snapshot.json` beside `main.ts` for local development)
-and writes:
+Node 22.18+, standard library only (plus the vendored make.fun board
+library in `vendor/`), no network. `main.ts` reads the sealed snapshot
+at `/input/snapshot.json` by default (`--input <file|dir>` overrides)
+and writes to `/output` by default (`--output <dir>` or
+`MAKEFUN_OUTPUT_DIR` overrides):
 
-- `board.json` — ranked rows covering the full watchlist plus additional
-  pre-token protocols, each with `implied_value_usd` and `farm_steps`
-- `dashboard/` — `index.html`, `style.css`, `app.js`, `data.js` (static,
-  offline, no external references; sortable, filterable by category, chain,
+- `board.json` — 220 ranked rows covering the full 40-protocol
+  watchlist plus additional pre-token protocols, each with
+  `implied_value_usd` and `farm_steps`
+- `data.js` — dashboard data, written beside `dashboard/`
+- `dashboard/` — `index.html`, `style.css`, `app.js` (static, offline,
+  no external references; sortable, filterable by category, chain,
   search and minimum TVL, with a per-protocol detail view)
-- `screenshots/` — copied from the entry's `screenshots/` folder
-- `dossier.json` — dashboard source (capped at 65,536 bytes) and screenshot
-  metadata. **This is a stand-in: regenerate it with the kit's
-  `buildDossier` before submission.**
+- `screenshots/` — board, protocol detail and filtered views
+- `dossier.json` — written last with `buildDossier` from
+  `vendor/makefun-board.ts`, byte-identical to what the scorer rebuilds
 
-Output goes to `/output` when writable, otherwise `./output`
-(`RADAR_OUTPUT` overrides, for local testing). Output is deterministic:
-no clock, no randomness, sorted lists — two runs are byte-identical.
+Output is deterministic: no clock, no randomness, sorted lists — two
+runs are byte-identical.
 
-`snapshot.json` in this repo is local dev data generated from DefiLlama
-(`tools/make-snapshot.py`), not the grading snapshot. The grader supplies
-its own snapshot in the same format.
+The snapshot is the sealed DefiLlama snapshot dated 2026-11-14
+(758 protocols, 40 on the watchlist), supplied by the grader at
+`/input/snapshot.json`; it is not shipped in this repository.
 
-Screenshots were rendered with PIL (`tools/make-screenshots.py`) from real
-board data in the dashboard's palette and layout because no headless
-browser was available; re-shoot from a real browser before submission if
-possible.
+Screenshots were rendered with PIL (`tools/make-screenshots.py`) from
+the real board data in the dashboard's palette and layout.
 
 ## Valuation model
 
@@ -50,42 +56,52 @@ implied_value_usd = effective TVL
                   x parent-token discount  (short documented list in main.ts)
 ```
 
-TVL above $1B counts at 35% in effective TVL, because FDV/TVL compresses
-at mega scale. The launch-likelihood term does the heavy lifting on
-ranking sanity: CEXs (3% likelihood) and risk curators (0.25x multiple,
-45% likelihood — their TVL is other protocols' vault assets, double
-counted) would otherwise swamp genuine pre-token protocols like prediction
-markets, perps, bridges and lending markets, which carry 0.8-3.0x
-multiples at 65-90% likelihood. Every factor is shown per protocol in the
-dashboard detail view, and the full multiple/likelihood table is printed
-at the bottom of the dashboard.
+TVL above $1B counts at 35% (FDV/TVL compresses at mega scale). CEXs
+get a 3% launch likelihood and risk curators are heavily discounted
+(their TVL is other protocols' vault assets, double counted), so
+genuine pre-token protocols rank on top instead of exchanges. Board
+additions beyond the watchlist exclude wrapped, staked, bridged and
+stablecoin products of already-tokenised parents. Every factor is
+shown in the dashboard detail view, and the category table is printed
+at the bottom of the page.
 
-Board selection: every watchlist slug, plus the highest-valued additional
-pre-token protocols (no `gecko_id`, no `symbol`; wrapped/staked/bridged
-products of tokenised parents excluded) up to 220 rows. Protocols that
-already have a token are never added unless the watchlist includes them.
+Top 10 on the sealed snapshot (median implied value $19.5M across
+220 rows):
+
+1. Polymarket International — $825.0M
+2. Unit — $565.2M
+3. Veda — $544.6M
+4. RocketSwap Anubis V2 — $311.4M
+5. Bybit — $301.2M
+6. Hive Protocol — $280.1M
+7. OnRe — $262.2M
+8. Upshift — $251.1M
+9. Bitfinex — $242.5M
+10. CCIP — $221.6M
 
 ## Farm plans
 
-Category-specific templates (DEX swap/LP, lending supply-borrow loop,
-perps volume, bridge routes, yield deposits, prediction-market liquidity,
-staking, RWA, and a deliberately sceptical CEX plan), customised with the
-protocol name, its cheapest-gas chain, per-chain gas estimates, and
-$100 / $1,000 / $10,000 capital tiers with cost and time per step. The
-dashboard embeds the exact same `farmSteps` function source used to build
-`board.json`, so detail views match the board.
+Each row carries 6 farm steps: wallet setup on the protocol's
+cheapest-gas chain, three capital tiers ($100 / $1,000 / $10,000)
+with category-specific actions (swap/LP for DEXes, supply-borrow for
+lending, hedged volume for perps, route diversity for bridges, and so
+on), weekly tracking, and a risk check. Every step states its cost
+and the time it takes. The dashboard embeds the exact same
+`farmSteps` source, so detail views match `board.json`.
 
-## Before submission (remaining blockers)
+## Layout
 
-1. Regenerate `dossier.json` with the kit's `buildDossier`.
-2. Push to a public GitHub repo (or prepare the source bundle) and submit
-   the commit; re-shoot screenshots from a real browser if possible.
-3. Attach the AI session transcript bundle (required for this bounty).
-4. Sign the entry with the linked Solana payout wallet.
-5. Sanity-check the board against the live snapshot: watchlist coverage is
-   automatic, but eyeball the top 10 for any protocol that launched a
-   token after the snapshot date.
+- `main.ts` — model, farm plans, dashboard templates, output writer
+- `vendor/makefun-board.ts` — make.fun's vendored dossier library
+- `dashboard/` — the static page (also generated by `main.ts`)
+- `screenshots/` — the three dossier screenshots
+- `tools/make-screenshots.py` — screenshot renderer
+- `.makefun/owner.json` — claim file naming the entrant's linked wallet
+- `LICENSE` — MIT
 
-## Licence
+## Still to do before submission
 
-MIT — see `LICENSE`.
+- Bundle the AI session transcripts and upload them with the entry.
+- Set the GitHub About website (a make.fun page) and the `makefun`
+  topic.
+- Sign and submit with the linked Solana wallet.

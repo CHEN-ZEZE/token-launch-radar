@@ -1,17 +1,19 @@
 // Token Launch Radar — make.fun bounty entry.
-// Runs in a no-network sandbox: Node 22 standard library only.
-// Reads /input/snapshot.json (fallback ./snapshot.json), writes
-// /output/board.json, /output/dashboard/, /output/screenshots/,
-// /output/dossier.json. Deterministic: no clock, no randomness,
-// every list sorted before output, so two runs are byte-identical.
+// Runs in a no-network sandbox: Node 22 standard library only, plus the
+// vendored make.fun board library for the dossier. Reads the sealed
+// snapshot at /input/snapshot.json (or --input <file|dir>), writes
+// board.json, data.js, dashboard/, screenshots/ and dossier.json to
+// /output (or --output / MAKEFUN_OUTPUT_DIR). Deterministic: no clock,
+// no randomness, every list sorted before output, so two runs are
+// byte-identical.
 
-import { createHash } from "node:crypto";
 import {
-  accessSync, copyFileSync, existsSync, mkdirSync, readFileSync,
-  readdirSync, statSync, writeFileSync, constants,
+  copyFileSync, existsSync, mkdirSync, readFileSync,
+  readdirSync, statSync, writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { buildDossier } from "./vendor/makefun-board.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -128,7 +130,8 @@ const EXCLUDE_CATEGORIES = new Set([
   "Stablecoin Wrapper",
 ]);
 const EXCLUDE_PREFIXES = ["binance-", "coinbase-", "kraken-", "aster-", "okx-", "bybit-"];
-const EXCLUDE_PATTERNS = [/wrapped/, /staked/, /bridged/, /pegged/, /(^|-)wbtc($|-)/, /bitcoin$/, /fbtc/, /gtbtc/];
+const EXCLUDE_PATTERNS = [/wrapped/, /staked/, /bridged/, /pegged/, /(^|-)wbtc($|-)/, /bitcoin$/, /fbtc/, /gtbtc/,
+  /^(usdt|usdc|busd|dai)(-|$|\d)/, /stablecoin/];
 function isExcludedProduct(p) {
   if (EXCLUDE_CATEGORIES.has(p.category)) return true;
   const slug = String(p.slug).toLowerCase();
@@ -346,7 +349,7 @@ const INDEX_HTML = `<!DOCTYPE html>
 <footer>Valuation is a model, not financial advice. Implied value = TVL x category
 multiple x launch likelihood x growth x chain x age factors, all derived from the
 snapshot. Farm plans assume points/airdrop criteria reward genuine usage.</footer>
-<script src="data.js"></script>
+<script src="../data.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
@@ -518,28 +521,43 @@ function buildAppJs() {
 }
 
 // ------------------------------------------------------------------ main
-function pickInput() {
-  const candidates = ["/input/snapshot.json", join(HERE, "snapshot.json"),
-    join(process.cwd(), "snapshot.json")];
-  for (const c of candidates) if (existsSync(c)) return c;
-  throw new Error("snapshot.json not found in /input, beside main.ts, or cwd");
+// Starter interface: --input <file|dir> (default /input), --output <dir>
+// (default MAKEFUN_OUTPUT_DIR, else /output).
+const TEXT_MAX_BYTES = 65_536;
+const SCREENSHOT_CAPS = { max: 4, max_bytes: 524_288 };
+const IMAGE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$/;
+
+function arg(name, fallback) {
+  const at = process.argv.indexOf("--" + name);
+  if (at >= 0 && at + 1 < process.argv.length) return process.argv[at + 1];
+  const withEquals = process.argv.find((a) => a.startsWith("--" + name + "="));
+  return withEquals === undefined ? fallback : withEquals.slice(name.length + 3);
 }
-function pickOutput() {
-  if (process.env.RADAR_OUTPUT) return process.env.RADAR_OUTPUT;
-  try {
-    mkdirSync("/output", { recursive: true });
-    accessSync("/output", constants.W_OK);
-    return "/output";
-  } catch {
-    return join(HERE, "output");
+
+function copyFiles(from, to) {
+  if (!existsSync(from)) return [];
+  mkdirSync(to, { recursive: true });
+  const copied = [];
+  for (const name of readdirSync(from).sort()) {
+    if (name.startsWith(".")) continue;
+    const path = join(from, name);
+    if (!statSync(path).isFile()) continue;
+    copyFileSync(path, join(to, name));
+    copied.push(name);
   }
-}
-function writeJson(path, obj) {
-  writeFileSync(path, JSON.stringify(obj, null, 1) + "\n");
+  return copied;
 }
 
 function main() {
-  const snapshot = JSON.parse(readFileSync(pickInput(), "utf8"));
+  const inputArg = arg("input", "/input");
+  const inputFile = inputArg.endsWith(".json") ? inputArg : join(inputArg, "snapshot.json");
+  if (!existsSync(inputFile)) {
+    process.stderr.write("token radar: no snapshot at " + inputFile +
+      ": pass --input <snapshot.json|directory> or mount the sealed /input\n");
+    process.exit(2);
+  }
+  const out = arg("output", process.env.MAKEFUN_OUTPUT_DIR ?? "/output");
+  const snapshot = JSON.parse(readFileSync(inputFile, "utf8"));
   const asOf = snapshot.as_of || null;
   const protocols = (snapshot.protocols || []).slice()
     .sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
@@ -572,13 +590,8 @@ function main() {
     farm_steps: farmSteps(p),
   }));
 
-  const out = pickOutput();
-  const dashDir = join(out, "dashboard");
-  const shotDir = join(out, "screenshots");
-  mkdirSync(dashDir, { recursive: true });
-  mkdirSync(shotDir, { recursive: true });
-
-  writeJson(join(out, "board.json"), { rows });
+  mkdirSync(out, { recursive: true });
+  writeFileSync(join(out, "board.json"), JSON.stringify({ rows }) + "\n");
 
   const watchSet = new Set(watchlist);
   const data = {
@@ -603,63 +616,43 @@ function main() {
       };
     }),
   };
-  const appJs = buildAppJs();
-  writeFileSync(join(dashDir, "index.html"), INDEX_HTML);
-  writeFileSync(join(dashDir, "style.css"), STYLE_CSS);
-  writeFileSync(join(dashDir, "app.js"), appJs);
-  writeFileSync(join(dashDir, "data.js"),
+  // data.js sits beside dashboard/ in /output, as the starter writes it,
+  // so it stays out of the dashboard source the dossier caps.
+  writeFileSync(join(out, "data.js"),
     "window.RADAR_DATA = " + JSON.stringify(data) + ";\n");
 
-  // Copy screenshots shipped with the entry, if present.
-  const shotMeta = [];
-  for (const dir of [join(HERE, "screenshots"), join(process.cwd(), "screenshots")]) {
-    if (!existsSync(dir)) continue;
-    for (const name of readdirSync(dir).sort()) {
-      if (!name.toLowerCase().endsWith(".png")) continue;
-      const src = join(dir, name);
-      copyFileSync(src, join(shotDir, name));
-      const bytes = readFileSync(src);
-      shotMeta.push({
-        file: "screenshots/" + name, bytes: statSync(src).size,
-        sha256: createHash("sha256").update(bytes).digest("hex"),
-      });
+  const dashDir = join(out, "dashboard");
+  mkdirSync(dashDir, { recursive: true });
+  writeFileSync(join(dashDir, "index.html"), INDEX_HTML);
+  writeFileSync(join(dashDir, "style.css"), STYLE_CSS);
+  writeFileSync(join(dashDir, "app.js"), buildAppJs());
+
+  const shots = copyFiles(join(HERE, "screenshots"), join(out, "screenshots"));
+  if (shots.length < 3) {
+    process.stderr.write("token radar: screenshots/ holds " + shots.length +
+      " image(s): hand in 3, the board, a detail view and a filtered view\n");
+    process.exit(1);
+  }
+  for (const name of shots) {
+    if (!IMAGE_NAME.test(name)) {
+      process.stderr.write("token radar: screenshots/" + name +
+        ": a name is letters, digits and . _ -, 1 to 128 characters\n");
+      process.exit(1);
     }
-    if (shotMeta.length) break;
   }
 
-  // Dossier: dashboard source (capped at 65,536 bytes) + screenshot
-  // metadata. NOTE: regenerate with the kit's buildDossier before
-  // submission; this is a faithful stand-in with the same inputs.
-  const sourceParts = [
-    ["dashboard/index.html", INDEX_HTML],
-    ["dashboard/style.css", STYLE_CSS],
-    ["dashboard/app.js", appJs],
-  ];
-  let budget = 65536;
-  const sourceFiles = sourceParts.map(([file, text]) => {
-    const take = Math.max(0, Math.min(budget, Buffer.byteLength(text)));
-    budget -= take;
-    return { file, bytes: Buffer.byteLength(text),
-      text: Buffer.from(text).subarray(0, take).toString("utf8") };
-  });
-  writeJson(join(out, "dossier.json"), {
-    format: "token-launch-radar/dossier-standin/v1",
-    note: "Regenerate with the kit buildDossier before submission.",
-    title: "Token Launch Radar",
-    summary: "Pre-token protocols ranked by airdrop-weighted implied FDV " +
-      "(TVL x category multiple x launch likelihood x growth x chain x age), " +
-      "with concrete farm plans and a sortable, filterable offline dashboard.",
-    as_of: asOf, board_rows: rows.length, watchlist_covered: watchlist.length,
-    top10: rows.slice(0, 10).map((r) => ({
-      rank: r.rank, slug: r.slug, name: r.name, implied_value_usd: r.implied_value_usd,
-    })),
-    dashboard_source: sourceFiles,
-    dashboard_source_bytes: sourceParts.reduce((n, [, t]) => n + Buffer.byteLength(t), 0),
-    screenshots: shotMeta,
-  });
+  // The dossier is written last: the scorer rebuilds it from this
+  // /output and compares bytes.
+  writeFileSync(join(out, "dossier.json"), buildDossier(out, {
+    text_max_bytes: TEXT_MAX_BYTES,
+    screenshots: SCREENSHOT_CAPS,
+    dashboard: { max_files: 400, max_bytes: 4_194_304 },
+  }));
 
-  console.log("board rows=" + rows.length + " watchlist=" + watchlist.length +
-    " output=" + out);
+  console.log("token radar: " + protocols.length + " protocols, " +
+    watchlist.length + " on the watchlist, " + rows.length + " board rows");
+  console.log("token radar: wrote board.json, data.js, dashboard/ (3 files), " +
+    "screenshots/ (" + shots.length + " images) and dossier.json to " + out);
 }
 
 main();
